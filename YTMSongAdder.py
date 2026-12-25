@@ -34,11 +34,15 @@ class YTMSongAdder:
         return None
 
     def strip_brackets(self, s: str) -> str:
-        s = re.sub(r"\([^)]*\)|\[[^\]]*\]", "", s)
-        s = re.split(r"\s+-\s+", s, maxsplit=1)[0]
-        return re.sub(r"\s+", " ", s).strip()
+        clean = re.sub(
+            r"[(\[](?:feat|ft\.|with )[^)\]]*[)\]]|\s-\s[^-]*remaster[^-]*$",
+            "",
+            s,
+            flags=re.I,
+        ).strip()
+        return clean
 
-    def search(self, Manual: bool):
+    def search(self, Manual: bool, add_to_likes: bool = True):
 
         if Manual is True:
             df = self.manual_songs_df
@@ -49,13 +53,13 @@ class YTMSongAdder:
         manual_songs_list = []
 
         for row in df.itertuples():
-            title = row.Title
+            title = self.strip_brackets(row.Title)
             artist = row.Artist
-            print(f"{title} {artist}")
+            print(f"{title} :: {artist}")
 
             results = self.retry_if_none(
                 lambda: search_func(
-                    limit=2, query=f" {title} {artist}", ignore_spelling=True
+                    limit=3, query=f"{title} {artist}", ignore_spelling=False
                 )
             )
             if results is None:
@@ -71,7 +75,7 @@ class YTMSongAdder:
                 8,
             )
 
-            if i > 2:
+            if i > 3:
                 i = next(
                     (
                         index
@@ -80,7 +84,7 @@ class YTMSongAdder:
                     ),
                     9,
                 )
-            if i > 2:
+            if i > 3:
                 i = next(
                     (
                         index
@@ -89,7 +93,7 @@ class YTMSongAdder:
                     ),
                     0,
                 )
-            title = self.strip_brackets(title)
+
             match = bool(
                 re.search(
                     re.escape(title),
@@ -98,21 +102,29 @@ class YTMSongAdder:
                 )
             )
             try:
-                if match:
+                if match and add_to_likes:
                     print("### TITLE MATCHES ###\n")
                     self.add_to_YT_likes(str(results[i]["videoId"]))
-                    break
+
+                elif match:
+                    print("### TITLE MATCHES ###\n")
+                    self.add_to_YT_playlist()
+
                 else:
-                    manual_songs_list.append(title)
+                    manual_songs_list.append({"Title": title, "Artist": artist})
+                    print([r["title"] for r in results])
+                    print(i)
                     print("@@@ TITLE DOES NOT MATCH @@@\n")
+
                     continue
 
             except Exception as e:
                 print(f"\n{results[0]["title"]} !NO ID FOUND @@@@@@@@@@@@@@!")
 
         self.manual_songs_df = pd.DataFrame(
-            manual_songs_list, columns=["Title"]
+            manual_songs_list, columns=["Title", "Artist"]
         ).drop_duplicates()
+        self.manual_songs_df.to_csv(r"temp\ManuallyAdd.csv")
 
     def add_to_YT_likes(self, id: str):
 

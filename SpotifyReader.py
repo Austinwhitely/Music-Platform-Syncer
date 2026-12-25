@@ -17,7 +17,6 @@ from selenium.webdriver.support.ui import WebDriverWait
 
 
 class SpotifyReader:
-    """Read album track titles and artists from a Spotify web page."""
 
     def __init__(
         self,
@@ -42,10 +41,12 @@ class SpotifyReader:
         input("Log in, then press any key to continue")
 
     def open_web(self, fullscreen: bool):
-        profile_path = os.path.abspath("chrome_profile")
+
+        if not os.path.exists(self.profile_path):
+            self.reset_profile()
 
         options = uc.ChromeOptions()
-        options.add_argument(f"--user-data-dir={profile_path}")
+        options.add_argument(f"--user-data-dir={self.profile_path}")
         options.add_argument("--force-device-scale-factor=0.7")
         if fullscreen:
             options.add_argument("--start-fullscreen")
