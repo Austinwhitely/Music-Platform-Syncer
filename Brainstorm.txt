@@ -1,0 +1,3 @@
+Get Results {"artists": [{'name': xxx }, {'name': yyy }, {'name': zzz }], "title": "xyz"}
+
+get song name and artists [{"title": abc, "artists": [{"name": abc}, {"name": def}, {"name": hij}]]

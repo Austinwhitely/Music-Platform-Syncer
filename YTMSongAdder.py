@@ -33,7 +33,7 @@ class YTMSongAdder:
             time.sleep(delay)
         return None
 
-    def strip_brackets(self, s: str) -> str:
+    def strip_brackets_for_matching(self, s: str) -> str:
         clean = re.sub(
             r"[(\[](?:feat|ft\.|with )[^)\]]*[)\]]|\s-\s[^-]*remaster[^-]*$",
             "",
@@ -41,6 +41,11 @@ class YTMSongAdder:
             flags=re.I,
         ).strip()
         return clean
+
+    def strip_brackets_for_search(self, s: str) -> str:
+        s = re.sub(r"\([^)]*\)|\[[^\]]*\]", "", s)
+        s = re.split(r"\s+-\s+", s, maxsplit=1)[0]
+        return re.sub(r"\s+", " ", s).strip()
 
     def search(self, Manual: bool, add_to_likes: bool = True):
 
@@ -53,65 +58,58 @@ class YTMSongAdder:
         manual_songs_list = []
 
         for row in df.itertuples():
-            title = self.strip_brackets(row.Title)
-            artist = row.Artist
-            print(f"{title} :: {artist}")
+
+            title = self.strip_brackets_for_search(row.Title)
+            artists = re.split(r"[,]\s*", row.Artist)
+
+            print(f"{title} :: {artists[0]}")
 
             results = self.retry_if_none(
                 lambda: search_func(
-                    limit=3, query=f"{title} {artist}", ignore_spelling=False
+                    limit=10,
+                    query=f"{title} {artists[0]}",
+                    ignore_spelling=True,
                 )
             )
+
+            print(results)
             if results is None:
                 manual_songs_list.append(title)
                 continue
 
-            i = next(
-                (
-                    index
-                    for index, d in enumerate(results)
-                    if d.get("videoType") == "MUSIC_VIDEO_TYPE_ATV"
-                ),
-                8,
-            )
+            title = self.strip_brackets_for_matching(title)
 
-            if i > 3:
-                i = next(
-                    (
-                        index
-                        for index, d in enumerate(results)
-                        if d.get("videoType") == "MUSIC_VIDEO_TYPE_OMV"
-                    ),
-                    9,
-                )
-            if i > 3:
-                i = next(
-                    (
-                        index
-                        for index, d in enumerate(results)
-                        if d.get("videoType") == "MUSIC_VIDEO_TYPE_UGC"
-                    ),
-                    0,
+            for result in results:
+
+                title_match = bool(
+                    re.search(
+                        re.escape(title),
+                        result["title"],
+                        re.IGNORECASE,
+                    )
                 )
 
-            match = bool(
-                re.search(
-                    re.escape(title),
-                    results[i]["title"],
-                    re.IGNORECASE,
-                )
-            )
+                for artist in artists:
+
+                    artist_match = bool(
+                        re.search(
+                            re.escape(artists),
+                            result["artists"],
+                            re.IGNORECASE,
+                        )
+                    )
+
             try:
                 if match and add_to_likes:
-                    print("### TITLE MATCHES ###\n")
-                    self.add_to_YT_likes(str(results[i]["videoId"]))
+                    print("### TITLE MATCHES ###")
+                    self.add_to_YT_likes(str(results[0]["videoId"]))
 
                 elif match:
                     print("### TITLE MATCHES ###\n")
                     self.add_to_YT_playlist()
 
                 else:
-                    manual_songs_list.append({"Title": title, "Artist": artist})
+                    manual_songs_list.append({"Title": title, "Artist": artists})
                     print([r["title"] for r in results])
                     print(i)
                     print("@@@ TITLE DOES NOT MATCH @@@\n")
@@ -119,7 +117,7 @@ class YTMSongAdder:
                     continue
 
             except Exception as e:
-                print(f"\n{results[0]["title"]} !NO ID FOUND @@@@@@@@@@@@@@!")
+                print(f"{results[0]["title"]} !NO ID FOUND @@@@@@@@@@@@@@!")
 
         self.manual_songs_df = pd.DataFrame(
             manual_songs_list, columns=["Title", "Artist"]
@@ -132,7 +130,7 @@ class YTMSongAdder:
             self.yt.rate_song(id, LikeStatus.LIKE)
             print("song added")
         except Exception as e:
-            print(f"song not added: {e!r}")
+            print(f"song not added: {e}")
             return False
 
     def add_to_YT_playlist(self):
@@ -140,5 +138,8 @@ class YTMSongAdder:
             self.yt.add_playlist_items("placeholder")
             print("song added")
         except Exception as e:
-            print(f"song not added: {e!r}")
+            print(f"song not added: {e}")
             return False
+
+
+YTMSongAdder().search(Manual=False)
