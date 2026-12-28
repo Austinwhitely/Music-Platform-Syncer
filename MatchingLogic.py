@@ -32,40 +32,55 @@ for row in needed_songs_df.itertuples():
         ignore_spelling=True,
     )
 
-    titles = [item["title"] for item in search_results if "title" in item]
+    titles = {n: r["title"] for n, r in enumerate(search_results) if "title" in r}
 
-    title_match_result = process.extractBests(
-        row.Title, dict(enumerate(titles)), scorer=fuzz.ratio, limit=3, score_cutoff=48
+    title_match_result: list = process.extractBests(
+        row.Title, titles, scorer=fuzz.partial_ratio, limit=3, score_cutoff=48
     )
+
     if not title_match_result:
         print("&&&& EMPTY LIST &&&&")
         # add to manual list
         continue
 
-    search_artists = []
-    i3 = None
+    search_artists: dict = {}
     for match, score, index in title_match_result:
-        print(index)
+
         temp_artist = [
             artist["name"] for artist in search_results[index].get("artists", [])
         ]
 
-        search_artists.append(temp_artist)
-
-        if not temp_artist:
-            i3 = index
+        if temp_artist:
+            search_artists[index] = ", ".join(temp_artist)
 
     artists_match_result = process.extractBests(
         row.Artist,
         search_artists,
-        scorer=fuzz.token_sort_ratio,
+        scorer=fuzz.token_set_ratio,
         limit=3,
         score_cutoff=48,
     )
-    print(search_artists)
-    print(title_match_result)
-    if i3 is not None:
-        print(search_results[i3])
 
-    if i == 1:
+    artist_scores = {index: score for match, score, index in artists_match_result}
+    print(search_artists)
+
+    max_score = 0
+    max_song = {}
+    for match, score, index in title_match_result:
+
+        artist_score = int(artist_scores.get(index, 0))
+
+        if max_score < (score * 0.6) + (artist_score * 0.4):
+            max_score = (score * 0.6) + (artist_score * 0.4)
+            max_song = search_results[index]
+        print(f"{match} :: title={score} artist={artist_score}")
+
+    if max_score < 48:
+        print("NO MATCH")
+
+    print(f"{max_score}")
+
+    # print(max_song)
+
+    if i == 10:
         break
