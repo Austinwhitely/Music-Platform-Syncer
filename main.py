@@ -1,12 +1,16 @@
+import DataProcessor as DP
 import SpotifyReader as SR
 import YTMReader as YTR
 import YTMSongAdder as YTSA
-import DataProcessor as DP
 
 
 def main():
+    sr = SR.SpotifyReader(url="https://open.spotify.com/")
+    reset = input("Reset Profile? (Y/N): ").strip().casefold()
+    if reset == "y":
+        sr.reset_profile()
 
-    url = input("Enter Home Playlist URL: ")
+    url = input("Enter Home Playlist URL: ").strip()
     sr = SR.SpotifyReader(url)
     ytr = YTR.YTMReader()
 
@@ -16,7 +20,7 @@ def main():
     destination_df = ytr.save_liked_songs()
 
     dp = DP.DataProcessor(homedataframe=home_df, destinationdataframe=destination_df)
-    needed_songs = dp.get_songs_to_add()
+    dp.get_songs_to_add()
 
     ytsa = YTSA.YTMSongAdder()
     ytsa.search(Manual=False)

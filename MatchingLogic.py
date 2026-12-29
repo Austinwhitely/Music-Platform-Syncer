@@ -13,6 +13,7 @@ class MatchingLogic:
         self.needed_songs_df = df
         self.yt = YTMusic()
         self.manual_song_list = []
+        self.video_id_list = []
         pass
 
     def strip_brackets_for_search(self, s: str) -> str:
@@ -29,6 +30,7 @@ class MatchingLogic:
             artists = re.split(r"[,]\s*", row.Artist)
 
             print(f"\n{row.Title} :: {artists[0]}")
+
             search_results = self.yt.search(
                 limit=10,
                 query=f"{title} {artists[0]}",
@@ -45,9 +47,7 @@ class MatchingLogic:
 
             if not title_match_result:
 
-                # add to manual list
                 self.manual_song_list.append({"Title": row.Title, "Artist": row.Artist})
-
                 continue
 
             search_artists: dict = {}
@@ -86,13 +86,25 @@ class MatchingLogic:
                 print(f"{match} :: title={score} artist={artist_score}")
 
             if max_score > 48:
-                return max_song.get("videoId")
+                try:
+                    self.video_id_list.append(max_song["videoId"])
+                except:
+                    self.manual_song_list.append({"Title": title, "Artist": artists})
             else:
                 self.manual_song_list.append({"Title": title, "Artist": artists})
 
+        old_manual_songs_df = pd.read_csv(r"temp\ManuallyAdd.csv")
+
         manual_songs_df = pd.DataFrame(
             self.manual_song_list, columns=["Title", "Artist"]
+        )
+
+        manual_songs_df = pd.concat(
+            [old_manual_songs_df, manual_songs_df], ignore_index=True
         ).drop_duplicates()
+        manual_songs_df.to_csv(r"temp\ManuallyAdd.csv")
+
+        return self.video_id_list
 
         # TESTING LOGIC
         # print(f"{max_score} :: {max_song.get("title")} :: {max_song.get("artists")} :: {max_song.get("videoId")})"

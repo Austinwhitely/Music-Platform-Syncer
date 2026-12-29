@@ -37,17 +37,25 @@ class SpotifyReader:
 
         if os.path.exists(self.profile_path):
             shutil.rmtree(self.profile_path)
+
         self.open_web(False)
         input("Log in, then press any key to continue")
 
     def open_web(self, fullscreen: bool):
 
+        options = uc.ChromeOptions()
+        options.add_argument(f"--user-data-dir={self.profile_path}")
+        options.add_argument("--force-device-scale-factor=0.7")
+
         if not os.path.exists(self.profile_path):
-            self.reset_profile()
+            self.driver = uc.Chrome(options=options)
+            self.driver.get(self.url)
+            return
 
         options = uc.ChromeOptions()
         options.add_argument(f"--user-data-dir={self.profile_path}")
         options.add_argument("--force-device-scale-factor=0.7")
+
         if fullscreen:
             options.add_argument("--start-fullscreen")
 

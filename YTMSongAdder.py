@@ -5,6 +5,7 @@ from ytmusicapi import YTMusic
 from ytmusicapi.models.content.enums import LikeStatus
 import pandas as pd
 import re
+import MatchingLogic as ml
 
 
 class YTMSongAdder:
@@ -21,6 +22,7 @@ class YTMSongAdder:
 
         self.needed_songs_df = pd.read_csv(temp_dir)
         self.manual_songs_df = pd.read_csv(manual_dir)
+        self.matching = ml.MatchingLogic
 
     def retry_if_none(self, func, retries=3, delay=1):
         for _ in range(retries):
@@ -54,73 +56,28 @@ class YTMSongAdder:
         else:
             df = self.needed_songs_df
 
-        search_func = self.yt.search
         manual_songs_list = []
 
-        for row in df.itertuples():
+        matching_video_ids: list = self.matching(df=df).get_best_matches()
 
-            title = self.strip_brackets_for_search(row.Title)
-            artists = re.split(r"[,]\s*", row.Artist)
+        if matching_video_ids is not None:
 
-            print(f"{title} :: {artists[0]}")
+            for id in matching_video_ids:
 
-            results = self.retry_if_none(
-                lambda: search_func(
-                    limit=10,
-                    query=f"{title} {artists[0]}",
-                    ignore_spelling=True,
-                )
-            )
-
-            print(results)
-            if results is None:
-                manual_songs_list.append(title)
-                continue
-
-            title = self.strip_brackets_for_matching(title)
-
-            for result in results:
-
-                title_match = bool(
-                    re.search(
-                        re.escape(title),
-                        result["title"],
-                        re.IGNORECASE,
-                    )
-                )
-
-                for artist in artists:
-
-                    artist_match = bool(
-                        re.search(
-                            re.escape(artists),
-                            result["artists"],
-                            re.IGNORECASE,
-                        )
-                    )
-
-            try:
-                if match and add_to_likes:
+                if add_to_likes:
                     print("### TITLE MATCHES ###")
-                    self.add_to_YT_likes(str(results[0]["videoId"]))
+                    self.add_to_YT_likes(id)
 
-                elif match:
+                else:
                     print("### TITLE MATCHES ###\n")
                     self.add_to_YT_playlist()
 
-                else:
-                    manual_songs_list.append({"Title": title, "Artist": artists})
-                    print([r["title"] for r in results])
-                    print(i)
-                    print("@@@ TITLE DOES NOT MATCH @@@\n")
-
-                    continue
-
-            except Exception as e:
-                print(f"{results[0]["title"]} !NO ID FOUND @@@@@@@@@@@@@@!")
-
+        old_manual_songs_df = pd.read_csv(r"temp\ManuallyAdd.csv")
         self.manual_songs_df = pd.DataFrame(
             manual_songs_list, columns=["Title", "Artist"]
+        )
+        self.manual_songs_df = pd.concat(
+            [old_manual_songs_df, self.manual_songs_df], ignore_index=True
         ).drop_duplicates()
         self.manual_songs_df.to_csv(r"temp\ManuallyAdd.csv")
 
@@ -140,6 +97,3 @@ class YTMSongAdder:
         except Exception as e:
             print(f"song not added: {e}")
             return False
-
-
-YTMSongAdder().search(Manual=False)
